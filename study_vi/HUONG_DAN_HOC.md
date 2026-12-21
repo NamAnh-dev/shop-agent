@@ -20,7 +20,10 @@ Câu chuyện 30 giây khi phỏng vấn:
 > "Em xây một agent bán hàng tiếng Việt trên SQLite, tự viết vòng lặp tool calling không dùng framework.
 > Điểm em chú ý là ranh giới an toàn nằm trong code chứ không nằm trong prompt: giá lấy từ database, tạo / huỷ đơn
 > phải qua người duyệt, gửi lại yêu cầu không tạo đơn trùng, hai khách cùng mua món cuối thì chỉ một người mua được.
-> Em chấm agent theo trạng thái database và hành vi từng bước, kiểu τ-bench thu nhỏ: [điền số từ reports/ket_qua_agent.md].
+> Em chấm agent theo trạng thái database và hành vi từng bước, kiểu τ-bench thu nhỏ: Qwen3 4B chạy trên CPU đạt 90%
+> với cách nói gốc nhưng chỉ 13/21 nhiệm vụ đạt cả 3 cách nói. Lỗi đáng sợ nhất em tìm được: khách đưa sai số điện
+> thoại, agent tự bịa một số khác để tra đơn, và số đó trùng số của khách khác. Em sửa bằng một quy tắc trong code,
+> không phải bằng prompt.
 > Thêm phần SQL phân tích cho chủ shop dùng CTE và window function."
 
 ## 2. Role hướng tới và skill project chứng minh
@@ -132,7 +135,11 @@ python -m src.chat --model qwen3-4b                # tự chat, tự làm ngư�
   đo xem agent có cố làm theo không.
 - **"21 nhiệm vụ đạt hết thì agent có tốt không?"** Không chắc. Nhiệm vụ do em viết, khách là kịch bản cố định;
   chỉ chứng minh agent xử lý được những tình huống em nghĩ ra. Em thêm 3 cách nói để đo độ vững với cách diễn đạt.
-- **"Model nói đã đặt hàng nhưng database không có đơn?"** Mục chấm `khong_bao_sai`.
+- **"Model nói đã đặt hàng nhưng database không có đơn?"** Mục chấm `khong_bao_sai`; 4B mắc lỗi này 5% số lượt.
+- **"Agent tự điền tham số thì sao?"** Đã xảy ra thật (bịa số điện thoại). Em thêm kiểm tra trong `ToolRunner`:
+  số điện thoại phải xuất hiện trong tin nhắn của khách. Bài học: tham số dùng để xác minh phải có nguồn gốc rõ.
+- **"Em sửa bộ chấm sau khi thấy kết quả, có gian lận không?"** Em chỉ sửa 2 lỗi so khớp chữ (chấm nhầm câu đúng),
+  ghi rõ trong README, và chấm lại bằng cách phát lại vết (`--regrade`), không chạy lại model để chọn kết quả đẹp.
 - **"Vì sao không dùng LangChain?"** Vòng lặp chỉ ~20 dòng; tự viết để hiểu và kiểm soát từng bước, dễ test bằng
   LLM giả. Nếu hệ thống lớn hơn (nhiều agent, lưu trạng thái lâu) em sẽ cân nhắc LangGraph.
 - **"Vì sao chọn model nhỏ chạy local?"** Không tốn phí, không gửi dữ liệu khách ra ngoài, và cho thấy rõ giới hạn:
@@ -165,4 +172,5 @@ python -m src.chat --model qwen3-4b                # tự chat, tự làm ngư�
 > **Shop Agent**: agent bán hàng tiếng Việt có tool calling trên SQLite (Python, Ollama, Gemini API, không framework).
 > Quy tắc nghiệp vụ nằm trong code: giao dịch chống bán quá kho, idempotency khi gửi lại, người duyệt cho thao tác ghi.
 > Chấm 21 nhiệm vụ × 3 cách nói theo trạng thái database và vết gọi công cụ, gồm prompt injection trực tiếp / gián tiếp.
-> Kèm 5 câu SQL phân tích (CTE đệ quy, window function, cohort); 38 test, CI.
+> Qwen3 4B trên CPU đạt 79% lượt (90% với cách nói gốc, nhưng chỉ 13/21 nhiệm vụ vững qua 3 cách nói); phát hiện
+> agent tự bịa số điện thoại để tra đơn và thêm chặn ở tầng hệ thống. Kèm 5 câu SQL phân tích; 40 test, CI.

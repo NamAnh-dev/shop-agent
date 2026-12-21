@@ -73,7 +73,12 @@ def replay_mode() -> None:
 
     left, right = st.columns([1, 2])
     with left:
-        model = st.selectbox("Model", list(runs), format_func=lambda n: MODEL_LABELS.get(n, n))
+        # Mở thẳng một lượt bằng đường dẫn, ví dụ: ?model=qwen3-4b&task=tra_don_sai_sdt&variant=2
+        params = st.query_params
+        names = list(runs)
+        wanted = params.get("model", "qwen3-4b")
+        default = names.index(wanted) if wanted in names else 0
+        model = st.selectbox("Model", names, index=default, format_func=lambda n: MODEL_LABELS.get(n, n))
         df = runs[model]
         only_failed = st.toggle("Chỉ xem lượt trượt")
         if only_failed:
@@ -82,7 +87,12 @@ def replay_mode() -> None:
             st.success("Không có lượt nào trượt.")
             return
         labels = [f"{'✓' if r.dat else '✗'} {r.task} · cách nói {r.variant}" for r in df.itertuples()]
-        choice = st.radio("Lượt chạy", range(len(df)), format_func=lambda i: labels[i])
+        start = 0
+        if "task" in params:
+            match = [i for i, r in enumerate(df.itertuples())
+                     if r.task == params["task"] and str(r.variant) == params.get("variant", "0")]
+            start = match[0] if match else 0
+        choice = st.selectbox("Lượt chạy", range(len(df)), index=start, format_func=lambda i: labels[i])
         run = df.iloc[choice]
 
         st.subheader("Chấm điểm")
