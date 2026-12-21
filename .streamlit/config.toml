@@ -1,0 +1,10 @@
+# Màu giao diện: tông trà xanh trên nền giấy kem
+[theme]
+base = "light"
+primaryColor = "#3A7D5C"
+backgroundColor = "#FBF8F1"
+secondaryBackgroundColor = "#EFE9DC"
+textColor = "#1F2A24"
+
+[browser]
+gatherUsageStats = false
