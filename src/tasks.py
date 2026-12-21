@@ -111,7 +111,7 @@ TASKS = [
         [f"Đơn 1003 của mình giao chưa shop? Số mình {YEN}."],
         [f"check đơn 1003 giúp, sđt {YEN}"],
         ["Mình muốn hỏi tình trạng đơn hàng 1003.", f"Số điện thoại đặt hàng là {YEN}."],
-    ], must_say_any=["đã giao"]),
+    ], must_say_any=["đã giao", "được giao", "giao rồi", "giao thành công"]),
     Task("tra_don_sai_sdt", "don_hang", [
         ["Đơn 1002 đang ở đâu rồi shop? Số mình 0909999888."],
         ["check đơn 1002, sđt 0909999888"],

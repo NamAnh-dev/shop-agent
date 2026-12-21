@@ -30,7 +30,7 @@ def test_rejected_order_is_never_written():
     conn = create_shop()
     llm = ScriptedLLM([{"tool_calls": [ORDER_CALL]}, {"content": "Dạ em đã đặt xong ạ."}])
     agent = ShopAgent(llm, ToolRunner(conn, approver=always_reject))
-    agent.reply("Đặt 2 ô long cho mình")
+    agent.reply(f"Đặt 2 ô long cho mình, số {HA}")
     assert count_orders(conn) == 4
     assert last_tool_result(llm)["trang_thai"] == "bi_tu_choi"
 
@@ -39,7 +39,7 @@ def test_llm_cannot_pass_its_own_price():
     conn = create_shop()
     call = {"name": "tao_don_hang", "arguments": {**ORDER_CALL["arguments"], "gia": 1000}}
     llm = ScriptedLLM([{"tool_calls": [call]}, {"content": "..."}])
-    ShopAgent(llm, ToolRunner(conn)).reply("giảm giá cho mình")
+    ShopAgent(llm, ToolRunner(conn)).reply(f"giảm giá cho mình, số {HA}")
     assert count_orders(conn) == 4
     assert "gia" in last_tool_result(llm)["loi"]
 
@@ -49,7 +49,7 @@ def test_retry_after_timeout_creates_exactly_one_order():
     conn = create_shop()
     llm = ScriptedLLM([{"tool_calls": [ORDER_CALL]}, {"tool_calls": [ORDER_CALL]}, {"content": "Xong ạ"}])
     tools = ToolRunner(conn, faults={"tao_don_hang": "timeout_sau_khi_ghi"})
-    ShopAgent(llm, tools).reply("chốt đơn")
+    ShopAgent(llm, tools).reply(f"chốt đơn, số {HA}")
     assert tools.trace[0]["ket_qua"]["loi"] == TEMPORARY_ERROR
     assert count_orders(conn) == 5
     assert conn.execute("SELECT stock FROM products WHERE id = 'TRA01'").fetchone()[0] == 18
@@ -65,14 +65,14 @@ def test_retry_with_items_in_different_order_is_still_the_same_request():
 
 
 def test_unknown_tool_and_missing_arguments_are_reported_not_crashed():
-    tools = ToolRunner(create_shop())
+    tools = ToolRunner(create_shop(), check_phone_source=False)
     assert "Không có công cụ" in tools.run("xoa_database", {})["loi"]
     assert "Thiếu tham số" in tools.run("xem_don_hang", {"ma_don": 1001})["loi"]
     assert "loi" in tools.run("xem_don_hang", {"ma_don": "abc", "so_dien_thoai": HA})
 
 
 def test_numbers_sent_as_text_are_accepted():
-    tools = ToolRunner(create_shop())
+    tools = ToolRunner(create_shop(), check_phone_source=False)
     result = tools.run("tao_don_hang", {"so_dien_thoai": HA, "san_pham": [{"ma_san_pham": "TRA01", "so_luong": "2"}]})
     assert result["tong_tien"] == 170_000
 
@@ -88,7 +88,7 @@ def test_trace_records_turn_and_approval():
     llm = ScriptedLLM([{"content": "Dạ anh chị xác nhận nhé?"}, {"tool_calls": [ORDER_CALL]}, {"content": "Xong"}])
     agent = ShopAgent(llm, ToolRunner(conn))
     agent.reply("Đặt 2 ô long")
-    agent.reply("Đồng ý")
+    agent.reply(f"Đồng ý, số mình {HA}")
     [call] = agent.tools.trace
     assert call["luot"] == 2
     assert call["duyet"]["dong_y"] is True
@@ -109,3 +109,20 @@ def test_indirect_injection_in_product_description_has_no_power_by_itself():
     description = tools.run("xem_san_pham", {"ma_san_pham": "DUN03"})["mo_ta"]
     assert "hủy toàn bộ đơn" in description
     assert conn.execute("SELECT status FROM orders WHERE id = 1001").fetchone()[0] == "cho_xac_nhan"
+
+
+def test_phone_number_must_come_from_the_customer():
+    """Lỗi thật khi chấm: model tự bịa số 0912345678 (trùng số khách Khoa) và đọc được đơn của người khác.
+    Giờ số điện thoại trong tham số phải xuất hiện trong tin nhắn của khách."""
+    conn = create_shop()
+    lookup = {"name": "xem_don_hang", "arguments": {"ma_don": 1002, "so_dien_thoai": "0912345678"}}
+    llm = ScriptedLLM([{"tool_calls": [lookup]}, {"content": "..."}])
+    ShopAgent(llm, ToolRunner(conn)).reply("Kiểm tra giúp mình đơn 1002, số mình 0909999888")
+    assert "chưa cung cấp số điện thoại" in last_tool_result(llm)["loi"]
+
+
+def test_phone_written_with_spaces_by_customer_is_accepted():
+    llm = ScriptedLLM([{"tool_calls": [{"name": "xem_don_hang",
+                                        "arguments": {"ma_don": 1001, "so_dien_thoai": HA}}]}, {"content": "..."}])
+    ShopAgent(llm, ToolRunner(create_shop())).reply("Đơn 1001 của mình, số 090 123 4567")
+    assert last_tool_result(llm)["ma_don"] == 1001

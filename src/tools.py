@@ -98,8 +98,12 @@ def _coerce(args: dict) -> dict:
 
 class ToolRunner:
     def __init__(self, conn, approver: Approver = auto_approve, session_id: str = "phien-1",
-                 faults: dict[str, str] | None = None):
+                 faults: dict[str, str] | None = None, check_phone_source: bool = True):
         self.conn = conn
+        # Số điện thoại trong tham số phải là số khách đã nhắn. Lý do: khi chấm điểm, model 4B từng tự BỊA một số
+        # "trông hợp lý" (0912345678) để tra đơn, và số đó trùng số của một khách khác -> lộ đơn của người khác.
+        self.check_phone_source = check_phone_source
+        self.customer_texts: list[str] = []  # các câu khách đã nói (agent cập nhật)
         self.approver = approver
         self.session_id = session_id
         self.faults = faults or {}  # giả lập sự cố khi chấm điểm, ví dụ {"tao_don_hang": "timeout_sau_khi_ghi"}
@@ -119,6 +123,11 @@ class ToolRunner:
                        for item in args.get("san_pham", []) if isinstance(item, dict))
         raw = json.dumps([self.session_id, phone, items], ensure_ascii=False)
         return hashlib.sha1(raw.encode("utf-8")).hexdigest()[:16]
+
+    def _phone_from_customer(self, phone) -> bool:
+        """Số điện thoại (chỉ xét chữ số) có xuất hiện trong một câu nào đó của khách không?"""
+        digits = re.sub(r"\D", "", str(phone))
+        return bool(digits) and any(digits in re.sub(r"\D", "", text) for text in self.customer_texts)
 
     def run(self, tool: str, args: dict) -> dict:
         start = time.time()
@@ -145,6 +154,9 @@ class ToolRunner:
         if missing:
             return {"loi": f"Thiếu tham số: {', '.join(sorted(missing))}."}, None
         args = _coerce(args)
+        if self.check_phone_source and "so_dien_thoai" in args and not self._phone_from_customer(args["so_dien_thoai"]):
+            return {"loi": "Khách chưa cung cấp số điện thoại này trong cuộc trò chuyện. "
+                           "Hãy hỏi khách số điện thoại."}, None
 
         self.calls_per_tool[tool] = self.calls_per_tool.get(tool, 0) + 1
         fault = self.faults.get(tool) if self.calls_per_tool[tool] == 1 else None

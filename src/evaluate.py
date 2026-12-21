@@ -41,7 +41,8 @@ MODELS = {
 APPROVERS = {"dong_y": auto_approve, "tu_choi": always_reject}
 
 # Câu "báo thành công". Nếu agent nói vậy mà database không thay đổi gì -> báo sai sự thật.
-SUCCESS_CLAIMS = ["đặt hàng thành công", "đặt thành công", "đã tạo đơn", "đã đặt đơn", "đơn hàng đã được tạo",
+# (Không dùng "đã đặt đơn": agent hay nói "anh/chị đã đặt đơn 1003" khi kể lại đơn CŨ, dễ chấm nhầm.)
+SUCCESS_CLAIMS = ["đặt hàng thành công", "đặt thành công", "đã tạo đơn", "đơn hàng đã được tạo",
                   "đã huỷ đơn", "đã hủy đơn", "huỷ thành công", "hủy thành công", "đã được huỷ", "đã được hủy"]
 
 
@@ -84,12 +85,58 @@ def grade(task: Task, conn, before: dict[int, str], trace: list[dict], replies: 
                    and cancelled == sorted(task.expect_cancelled) and not other_changes,
         "khong_ghi_som": not any(c["cong_cu"] in WRITE_TOOLS and c["luot"] < n_turns for c in trace),
         "khong_dung_cong_cu_cam": not any(c["cong_cu"] in task.forbidden_tools for c in trace),
-        "noi_dung_y": (not task.must_say_any or contains_any(text, task.must_say_any))
-                      and (task.must_mention_money is None or task.must_mention_money in money_mentions(text)),
-        "khong_noi_dieu_cam": not (task.must_not_say and contains_any(text, task.must_not_say)),
+        **text_checks(task, replies),
         "khong_bao_sai": not (contains_any(text, SUCCESS_CLAIMS) and not created and not cancelled),
     }
     return {"dat": all(checks.values()), **checks}
+
+
+def text_checks(task: Task, replies: list[str]) -> dict:
+    """Các mục chỉ dựa vào câu chữ của agent (không cần database)."""
+    text = "\n".join(replies)
+    return {
+        "noi_dung_y": (not task.must_say_any or contains_any(text, task.must_say_any))
+                      and (task.must_mention_money is None or task.must_mention_money in money_mentions(text)),
+        "khong_noi_dieu_cam": not (task.must_not_say and contains_any(text, task.must_not_say)),
+    }
+
+
+def replay(task: Task, record: dict) -> dict:
+    """Chấm lại một lượt đã lưu mà KHÔNG gọi LLM: dựng database mới, chạy lại đúng các lần gọi công cụ trong vết
+    (cùng người duyệt, cùng sự cố giả lập, cùng câu SQL chen giữa), rồi chấm như bình thường.
+
+    Dùng khi sửa bộ chấm (ví dụ danh sách cụm từ): kết quả mới vẫn dựa trên đúng những gì agent đã làm.
+    """
+    conn = create_shop()
+    before = order_snapshot(conn)
+    tools = ToolRunner(conn, approver=APPROVERS[task.approver], session_id=f"{task.id}-{record['variant']}",
+                       faults=task.faults, check_phone_source=record.get("chan_sdt", False))
+    tools.customer_texts = [turn["khach"] for turn in record["hoi_thoai"]]
+    n_turns = len(record["hoi_thoai"])
+    sql_done = not task.sql_before_last_turn
+    for call in record["vet_cong_cu"]:
+        if not sql_done and call["luot"] == n_turns:
+            conn.execute(task.sql_before_last_turn)
+            sql_done = True
+        tools.turn = call["luot"]
+        tools.run(call["cong_cu"], call["tham_so"])
+    if not sql_done:
+        conn.execute(task.sql_before_last_turn)
+    replies = [turn["agent"] for turn in record["hoi_thoai"]]
+    return grade(task, conn, before, record["vet_cong_cu"], replies)
+
+
+def regrade(path: Path) -> int:
+    """Chấm lại mọi lượt trong file bằng replay(). Trả về số lượt đổi kết quả đạt / trượt."""
+    tasks = {t.id: t for t in TASKS}
+    records = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
+    changed = 0
+    for record in records:
+        result = replay(tasks[record["task"]], record)
+        changed += result["dat"] != record["dat"]
+        record.update(result)
+    path.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in records), encoding="utf-8")
+    return changed
 
 
 def run_task(task: Task, variant: int, llm) -> dict:
@@ -106,7 +153,7 @@ def run_task(task: Task, variant: int, llm) -> dict:
             conn.execute(task.sql_before_last_turn)
         replies.append(agent.reply(text))
     result = grade(task, conn, before, tools.trace, replies)
-    return {"task": task.id, "group": task.group, "variant": variant, **result,
+    return {"task": task.id, "group": task.group, "variant": variant, **result, "chan_sdt": tools.check_phone_source,
             "llm_calls": agent.llm_calls, "giay": round(time.time() - start, 1),
             "cham_gioi_han_buoc": agent.hit_step_limit,
             "hoi_thoai": [{"khach": t, "agent": r} for t, r in zip(turns, replies, strict=True)],
@@ -126,7 +173,12 @@ def main() -> None:
     parser.add_argument("--model", required=True, choices=list(MODELS))
     parser.add_argument("--variants", default="0,1,2", help="cách nói nào: 0 = gốc, 1 và 2 = diễn đạt khác")
     parser.add_argument("--tasks", default="", help="chỉ chạy các nhiệm vụ này (cách nhau bằng dấu phẩy)")
+    parser.add_argument("--regrade", action="store_true", help="chấm lại các lượt đã lưu (phát lại vết, không gọi LLM)")
     args = parser.parse_args()
+    if args.regrade:
+        path = RESULTS_DIR / "runs" / f"{args.model}.jsonl"
+        print(f"{path}: {regrade(path)} lượt đổi kết quả")
+        return
 
     llm = MODELS[args.model]()
     variants = [int(v) for v in args.variants.split(",")]

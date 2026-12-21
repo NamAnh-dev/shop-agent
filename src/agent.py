@@ -44,6 +44,7 @@ class ShopAgent:
         """Nhận một câu của khách, trả về câu trả lời của agent (có thể đã gọi nhiều công cụ ở giữa)."""
         self.turn += 1
         self.tools.turn = self.turn
+        self.tools.customer_texts.append(user_text)
         self.messages.append({"role": "user", "content": user_text})
 
         for _ in range(self.max_steps):
