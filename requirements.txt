@@ -1,0 +1,7 @@
+# Thư viện cho Shop Agent (SQLite có sẵn trong Python)
+pandas>=2.0
+requests>=2.31
+matplotlib>=3.8
+tabulate>=0.9     # in bảng markdown trong báo cáo
+streamlit>=1.40   # giao diện (app/streamlit_app.py)
+pytest>=8.0

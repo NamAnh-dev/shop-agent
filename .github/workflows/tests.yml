@@ -1,0 +1,17 @@
+# Mỗi lần push: kiểm tra chất lượng code (ruff) và chạy test.
+# Test không cần LLM thật: dùng "LLM giả" (ScriptedLLM) và database mẫu trong bộ nhớ.
+name: tests
+
+on: [push, pull_request]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt ruff
+      - run: ruff check .
+      - run: pytest -q

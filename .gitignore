@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+# Database lịch sử giả lập: tạo lại bằng python -m src.analytics
+data/*.db
+# Nhật ký chạy dài
+results/log_*.txt
