@@ -20,11 +20,11 @@ import requests
 class OllamaChat:
     """Model mở chạy trên máy bằng Ollama (http://localhost:11434)."""
 
-    def __init__(self, model: str, think: bool | None = None, host: str = "http://localhost:11434",
-                 timeout: int = 600):
+    def __init__(self, model: str, think: bool | None = None, host: str | None = None, timeout: int = 600):
         self.model = model
         self.think = think
-        self.host = host
+        # Trong Docker, Ollama nằm ngoài container nên địa chỉ khác localhost (xem docker-compose.yml)
+        self.host = host or os.environ.get("OLLAMA_URL", "http://localhost:11434")
         self.timeout = timeout
 
     def _to_ollama(self, message: dict) -> dict:

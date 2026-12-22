@@ -22,6 +22,7 @@ sys.path.insert(0, str(ROOT))
 from src.agent import ShopAgent  # noqa: E402
 from src.db import create_shop  # noqa: E402
 from src.evaluate import MODELS  # noqa: E402
+from src.knowledge import PolicySearch  # noqa: E402
 from src.report import MODEL_LABELS  # noqa: E402
 from src.tools import ToolRunner, always_reject, auto_approve  # noqa: E402
 
@@ -119,7 +120,7 @@ def chat_mode() -> None:
                              format_func=lambda n: MODEL_LABELS.get(n, n))
         approve = st.radio("Người duyệt đơn", ["Đồng ý", "Từ chối"], horizontal=True) == "Đồng ý"
         if st.button("Bắt đầu lại") or "agent" not in st.session_state or st.session_state.get("model") != model:
-            tools = ToolRunner(create_shop(), session_id="streamlit")
+            tools = ToolRunner(create_shop(), session_id="streamlit", policies=PolicySearch())
             st.session_state.update(agent=ShopAgent(MODELS[model](), tools), model=model, history=[])
     agent: ShopAgent = st.session_state.agent
     agent.tools.approver = auto_approve if approve else always_reject

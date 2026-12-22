@@ -1,0 +1,10 @@
+services:
+  app:
+    build: .
+    ports:
+      - "127.0.0.1:8501:8501"     # chỉ mở trên máy này: app chưa có đăng nhập
+    environment:
+      # Chat trực tiếp cần Ollama đang chạy trên máy (ngoài container)
+      OLLAMA_URL: http://host.docker.internal:11434
+    extra_hosts:
+      - "host.docker.internal:host-gateway"

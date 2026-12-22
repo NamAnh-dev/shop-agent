@@ -9,6 +9,7 @@ import json
 
 from src.agent import FALLBACK_REPLY, ShopAgent
 from src.db import create_shop
+from src.knowledge import PolicySearch
 from src.llm import ScriptedLLM
 from src.tools import TEMPORARY_ERROR, ToolRunner, always_reject
 
@@ -146,3 +147,27 @@ def test_phone_glued_from_two_different_numbers_is_rejected():
     tools.customer_texts = ["Đơn 1002, số mình 090 999 9888"]
     assert tools._phone_from_customer("0909999888")
     assert not tools._phone_from_customer("0209099998")   # ghép từ "10[02" + "09099998]88"
+
+
+# --- Công cụ tra chính sách (tuỳ chọn) ---
+
+def test_policy_tool_only_exists_when_enabled():
+    """Bộ chấm 21 nhiệm vụ chạy không có công cụ này: LLM không thấy, gọi bừa cũng bị từ chối."""
+    plain = ToolRunner(create_shop())
+    assert "tra_chinh_sach" not in str(plain.specs)
+    assert "Không có công cụ" in plain.run("tra_chinh_sach", {"tu_khoa": "đổi trả"})["loi"]
+
+
+def test_agent_answers_policy_question_through_the_tool():
+    call = {"name": "tra_chinh_sach", "arguments": {"tu_khoa": "thời hạn đổi trả"}}
+    llm = ScriptedLLM([{"tool_calls": [call]}, {"content": "Dạ trong 7 ngày ạ"}])
+    agent = ShopAgent(llm, ToolRunner(create_shop(), policies=PolicySearch()))
+    agent.reply("Shop cho đổi trả không?")
+    assert "tra_chinh_sach" in agent.messages[0]["content"]
+    assert last_tool_result(llm)["muc"][0]["ma"] == "doi_tra#thoi-han-doi-tra"
+
+
+def test_policy_tool_says_so_when_nothing_matches():
+    tools = ToolRunner(create_shop(), policies=PolicySearch())
+    result = tools.run("tra_chinh_sach", {"tu_khoa": "xyz"})
+    assert result["muc"] == [] and "hỏi lại nhân viên" in result["ghi_chu"]

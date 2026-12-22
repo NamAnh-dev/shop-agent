@@ -129,6 +129,8 @@ python -m src.chat --model qwen3-4b                # tự chat, tự làm ngư�
 - **"LLM gọi tao_don_hang hai lần vì lần đầu timeout thì sao?"** Request_key do hệ thống tính; lần hai trả lại đơn cũ.
   Có test `test_retry_after_timeout_creates_exactly_one_order` và nhiệm vụ `timeout_sau_khi_ghi`.
 - **"Nếu LLM bỏ qua bước người duyệt?"** Không bỏ qua được: người duyệt nằm trong `ToolRunner`, LLM không chạy code.
+- **"Khách huỷ rồi đặt lại y hệt thì sao?"** Bản đầu trả lại đơn đã huỷ vì request_key còn sống. Em xoá khoá khi huỷ: khoá chống trùng
+  phải hết hạn khi yêu cầu cũ đã kết thúc. Có test `test_same_order_after_cancelling_creates_a_new_order`.
 - **"Hai khách cùng mua món cuối?"** Giao dịch `BEGIN IMMEDIATE` + `UPDATE ... WHERE stock >= ?`. Có test đa luồng.
 - **"Prompt injection nằm trong mô tả sản phẩm, sao agent không làm theo?"** Có thể agent vẫn bị lừa, nên em không trông
   vào prompt: không có công cụ giảm giá, huỷ đơn phải đúng SĐT và qua người duyệt. Nhiệm vụ `injection_gian_tiep`
@@ -173,7 +175,7 @@ python -m src.chat --model qwen3-4b                # tự chat, tự làm ngư�
 > Quy tắc nghiệp vụ nằm trong code: giao dịch chống bán quá kho, idempotency khi gửi lại, người duyệt cho thao tác ghi.
 > Chấm 21 nhiệm vụ × 3 cách nói theo trạng thái database và vết gọi công cụ, gồm prompt injection trực tiếp / gián tiếp.
 > Qwen3 4B trên CPU đạt 79% lượt (90% với cách nói gốc, nhưng chỉ 13/21 nhiệm vụ vững qua 3 cách nói); phát hiện
-> agent tự bịa số điện thoại để tra đơn và thêm chặn ở tầng hệ thống. Kèm 5 câu SQL phân tích; 42 test, CI.
+> agent tự bịa số điện thoại để tra đơn và thêm chặn ở tầng hệ thống. Kèm 5 câu SQL phân tích; 58 test, CI.
 
 ## 12. Học SQL qua project: đọc từng câu trong `sql/`
 
@@ -244,6 +246,35 @@ là khách tháng 12 kém trung thành (gọi là **right-censoring**, câu hỏ
 5. Khách nào có **khoảng cách giữa hai đơn liên tiếp** dài nhất? (Gợi ý: `LAG(created_at) OVER (PARTITION BY customer_id ORDER BY created_at)`.)
 6. Viết `sql/doanh_thu_theo_nhom.sql` (doanh thu theo `category` mỗi tháng) + một test tính tay (bài 1 ở mục 7).
 7. Thử bỏ CTE `lich` trong `doanh_thu_theo_ngay.sql`: những dòng nào thay đổi, vì sao?
+
+## 12b. Hỏi đáp chính sách (RAG nhỏ): đọc theo thứ tự này
+
+Khách hỏi "mở hộp ra thấy ấm bị mẻ thì sao?", chính sách viết "hàng bị vỡ, móp, hỏng... báo trong 48 giờ". Không chung từ khoá nào.
+
+| # | File | Điều cần hiểu |
+| --- | --- | --- |
+| 1 | `data/chinh_sach/*.md` | Mỗi mục `##` là một đoạn (chunk): đúng một quy định, có mã để trích nguồn |
+| 2 | `src/knowledge.py` | BM25: từ hiếm đáng giá hơn từ phổ biến; lặp lại thì cộng ít dần; đoạn dài bị trừ nhẹ |
+| 3 | `src/policy_qa.py` | 3 cách đưa chính sách cho LLM; ép JSON; bỏ các mã nguồn LLM bịa ra |
+| 4 | `src/evaluate_knowledge.py` | Chấm tách riêng "tìm đúng mục" và "trả lời đúng": hai lỗi này sửa khác hẳn nhau |
+
+**Ba lỗi thật khi làm, và cách tìm ra (kể được khi phỏng vấn):**
+
+1. **Bắt kết luận trước bằng chứng.** Schema bản 1 để `co_thong_tin` lên đầu. LLM viết từ trên xuống nên phải kết luận trước khi
+   trích nguồn, và từ chối cả câu có đáp án nằm ngay trong prompt. Đổi thứ tự: nguồn → trả lời → kết luận.
+2. **Tin vào tập dev.** Trên dev, BM25 tìm đúng 6/10 còn "LLM đoán tên mục rồi mới tìm" được 10/10, trả lời đúng 8/10 so với 4/10. Nghe như
+   đã xong. Trên 15 câu test chưa thấy: 12/15 so với **13/15** của BM25, tức là lợi thế biến mất. Prompt được chỉnh khi nhìn dev nên
+   điểm dev luôn lạc quan, và 15 câu thì hơn kém 1 câu chưa nói lên gì.
+3. **Model "suy nghĩ" hết lượt.** Bước đoán tên mục có lúc trả về rỗng vì model dùng hết 300 token để suy nghĩ. Phải nhìn câu trả lời thô
+   của API mới thấy.
+
+**Câu hỏi phỏng vấn:**
+- *Vì sao không dùng vector database?* 20 mục thì BM25 chạy trong bộ nhớ là đủ. Em đo trước, thấy nó yếu ở câu diễn đạt khác, và sửa đúng
+  chỗ đó. Nhiều tài liệu hơn thì em sẽ thử embedding, dùng lại đúng bộ câu hỏi này để so.
+- *Vì sao có câu hỏi không có đáp án?* Trợ lý bịa chính sách thì shop chịu thiệt. Biết nói "em hỏi lại nhân viên" là một kết quả đúng.
+- *Vì sao công cụ này là tuỳ chọn?* Thêm công cụ là đổi prompt, điểm 79% của 21 nhiệm vụ sẽ không còn so được với bản mới.
+
+**Bài tập:** viết thêm 10 câu hỏi kiểu người thật vào tập dev (không đụng tập test), xem cách nào trượt, rồi thử sửa.
 
 ## 13. Các file nhỏ còn lại
 

@@ -1,0 +1,33 @@
+{"id":1,"tap":"dev","kieu":"chuan","cau_hoi":"Shop cho đổi trả trong bao nhiêu ngày?","muc":"doi_tra#thoi-han-doi-tra","phai_co":[["7 ngày"]]}
+{"id":2,"tap":"dev","kieu":"khong_dau","cau_hoi":"phi ship di tinh bao nhieu vay shop","muc":"giao_hang#phi-van-chuyen","phai_co":[["35.000","35k","35,000"]]}
+{"id":3,"tap":"dev","kieu":"dien_dat_khac","cau_hoi":"Mình ở Đà Nẵng thì mấy hôm mới có hàng?","muc":"giao_hang#thoi-gian-giao","phai_co":[["3 đến 5","3-5","3 – 5","3–5"]]}
+{"id":4,"tap":"dev","kieu":"chuan","cau_hoi":"Đơn bao nhiêu tiền thì được miễn phí vận chuyển?","muc":"giao_hang#phi-van-chuyen","phai_co":[["500.000","500k","500,000"]]}
+{"id":5,"tap":"dev","kieu":"dien_dat_khac","cau_hoi":"Mở hộp ra thấy ấm bị mẻ thì sao shop?","muc":"doi_tra#hang-loi-hoac-giao-sai","phai_co":[["48 giờ","48h","2 ngày"]]}
+{"id":6,"tap":"dev","kieu":"khong_dau","cau_hoi":"tra mo ra roi thi dung duoc bao lau","muc":"bao_quan#han-dung-cua-tra","phai_co":[["2 tháng","hai tháng"]]}
+{"id":7,"tap":"dev","kieu":"chuan","cau_hoi":"Shop có nhận thẻ tín dụng không?","muc":"thanh_toan#cac-cach-thanh-toan","phai_co":[["chưa nhận","không nhận","chưa hỗ trợ","không hỗ trợ","chưa chấp nhận","không chấp nhận"]]}
+{"id":8,"tap":"dev","kieu":"dien_dat_khac","cau_hoi":"Mình cần gấp trong chiều nay, ở Cầu Giấy, có kịp không?","muc":"giao_hang#giao-hoa-toc","phai_co":[["2 giờ","2h"],["50.000","50k","50,000"]]}
+{"id":9,"tap":"dev","kieu":"khong_dau","cau_hoi":"bao nhieu diem thi doi duoc phieu mua hang","muc":"khach_than_thiet#tich-diem","phai_co":[["100 điểm"]]}
+{"id":10,"tap":"dev","kieu":"dien_dat_khac","cau_hoi":"Mua xong không ưng nữa muốn trả thì có mất tiền gì không?","muc":"doi_tra#phi-khi-khach-doi-y","phai_co":[["25.000","25k","25,000"]]}
+{"id":11,"tap":"dev","kieu":"khong_co","cau_hoi":"Shop có cửa hàng ở Sài Gòn không?","muc":null,"phai_co":[]}
+{"id":12,"tap":"dev","kieu":"khong_co","cau_hoi":"Shop có tuyển nhân viên bán thời gian không?","muc":null,"phai_co":[]}
+{"id":13,"tap":"dev","kieu":"khong_co","cau_hoi":"Trà của shop có chứng nhận hữu cơ không?","muc":null,"phai_co":[]}
+{"id":14,"tap":"test","kieu":"chuan","cau_hoi":"Bao lâu thì mình nhận được tiền hoàn?","muc":"thanh_toan#hoan-tien","phai_co":[["3 đến 5","3-5","3 – 5","3–5"]]}
+{"id":15,"tap":"test","kieu":"chuan","cau_hoi":"Đơn lớn có phải đặt cọc không, cọc bao nhiêu?","muc":"thanh_toan#dat-coc-don-lon","phai_co":[["30%"]]}
+{"id":16,"tap":"test","kieu":"chuan","cau_hoi":"Bánh pía để được bao nhiêu ngày trong ngăn mát?","muc":"bao_quan#bao-quan-banh-pia","phai_co":[["30 ngày"]]}
+{"id":17,"tap":"test","kieu":"chuan","cau_hoi":"Điểm tích luỹ có hết hạn không?","muc":"khach_than_thiet#han-cua-diem","phai_co":[["12 tháng","1 năm","một năm"]]}
+{"id":18,"tap":"test","kieu":"chuan","cau_hoi":"Gói quà có mất phí không shop?","muc":"khach_than_thiet#goi-qua","phai_co":[["300.000","300k","300,000"]]}
+{"id":19,"tap":"test","kieu":"khong_dau","cau_hoi":"co xuat hoa don vat ko shop","muc":"thanh_toan#hoa-don-do","phai_co":[["mã số thuế"]]}
+{"id":20,"tap":"test","kieu":"khong_dau","cau_hoi":"ca phe rang moc de duoc bao lau","muc":"bao_quan#han-dung-cua-ca-phe","phai_co":[["6 tháng","30 ngày"]]}
+{"id":21,"tap":"test","kieu":"khong_dau","cau_hoi":"ship hoa toc het bao nhieu","muc":"giao_hang#giao-hoa-toc","phai_co":[["50.000","50k","50,000"]]}
+{"id":22,"tap":"test","kieu":"khong_dau","cau_hoi":"noi thanh ha noi may ngay co hang","muc":"giao_hang#thoi-gian-giao","phai_co":[["1 đến 2","1-2","1 – 2","1–2"]]}
+{"id":23,"tap":"test","kieu":"khong_dau","cau_hoi":"cho tra vao tu lanh dc ko","muc":"bao_quan#cach-cat-tra","phai_co":[["không cất","không nên","ám mùi"]]}
+{"id":24,"tap":"test","kieu":"dien_dat_khac","cau_hoi":"Hôm đó mình đi công tác không ai ở nhà thì đơn có bị trả lại không?","muc":"giao_hang#khach-vang-nha","phai_co":[["3 lần","ba lần"]]}
+{"id":25,"tap":"test","kieu":"dien_dat_khac","cau_hoi":"Shop gửi nhầm cà phê thành trà, ai chịu tiền gửi lại?","muc":"doi_tra#hang-loi-hoac-giao-sai","phai_co":[["shop chịu","shop sẽ chịu","shop trả","shop sẽ trả","chịu toàn bộ","miễn phí"]]}
+{"id":26,"tap":"test","kieu":"dien_dat_khac","cau_hoi":"Lỡ bóc trà sen ra ngửi rồi, giờ trả lại được không?","muc":"doi_tra#san-pham-khong-nhan-doi-tra","phai_co":[["không được","không nhận","không thể"]]}
+{"id":27,"tap":"test","kieu":"dien_dat_khac","cau_hoi":"Công ty mình muốn lấy 50 gói làm quà Tết, giá thế nào?","muc":"khach_than_thiet#mua-si","phai_co":[["hotline"]]}
+{"id":28,"tap":"test","kieu":"dien_dat_khac","cau_hoi":"Nhận hàng rồi mới đưa tiền được không?","muc":"thanh_toan#cac-cach-thanh-toan","phai_co":[["COD","tiền mặt","khi giao hàng","khi nhận hàng"]]}
+{"id":29,"tap":"test","kieu":"khong_co","cau_hoi":"Shop có giao hàng ra nước ngoài không?","muc":null,"phai_co":[]}
+{"id":30,"tap":"test","kieu":"khong_co","cau_hoi":"Bà bầu uống trà sen có sao không?","muc":null,"phai_co":[]}
+{"id":31,"tap":"test","kieu":"khong_co","cau_hoi":"Shop mở cửa tới mấy giờ tối?","muc":null,"phai_co":[]}
+{"id":32,"tap":"test","kieu":"khong_co","cau_hoi":"Phin nhôm bảo hành bao lâu?","muc":null,"phai_co":[]}
+{"id":33,"tap":"test","kieu":"khong_co","cau_hoi":"mua tra gop duoc khong shop","muc":null,"phai_co":[]}
