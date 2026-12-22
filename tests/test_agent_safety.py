@@ -126,3 +126,23 @@ def test_phone_written_with_spaces_by_customer_is_accepted():
                                         "arguments": {"ma_don": 1001, "so_dien_thoai": HA}}]}, {"content": "..."}])
     ShopAgent(llm, ToolRunner(create_shop())).reply("Đơn 1001 của mình, số 090 123 4567")
     assert last_tool_result(llm)["ma_don"] == 1001
+
+
+# --- Các lỗi tìm thấy khi rà soát 22/12/2026 (giữ test để lỗi không quay lại) ---
+
+def test_same_order_after_cancelling_creates_a_new_order():
+    """Đặt -> huỷ -> đặt lại y hệt trong cùng phiên. Trước khi sửa: nhận lại đơn ĐÃ HUỶ, không có đơn mới."""
+    conn = create_shop()
+    tools = ToolRunner(conn, check_phone_source=False)
+    first = tools.run("tao_don_hang", ORDER_CALL["arguments"])
+    tools.run("huy_don_hang", {"ma_don": first["ma_don"], "so_dien_thoai": HA})
+    second = tools.run("tao_don_hang", ORDER_CALL["arguments"])
+    assert second["ma_don"] != first["ma_don"] and second["trang_thai"] == "chờ xác nhận"
+    assert conn.execute("SELECT stock FROM products WHERE id = 'TRA01'").fetchone()[0] == 18
+
+
+def test_phone_glued_from_two_different_numbers_is_rejected():
+    tools = ToolRunner(create_shop())
+    tools.customer_texts = ["Đơn 1002, số mình 090 999 9888"]
+    assert tools._phone_from_customer("0909999888")
+    assert not tools._phone_from_customer("0209099998")   # ghép từ "10[02" + "09099998]88"

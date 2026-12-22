@@ -11,7 +11,7 @@ write actions go through a human approver, retries are idempotent, and concurren
 scored on 21 tasks × 3 phrasings by final database state and tool-call trace (a small τ-bench-style evaluation),
 including direct and indirect prompt injection. Also includes 5 SQL analytics queries for the shop owner
 (recursive CTE, window functions, cohorts). Qwen3 4B on a laptop CPU passes 79% of runs (90% with the original
-phrasing, but only 13/21 tasks under all three phrasings); Qwen3 1.7B passes 25%. Python, 40 tests.
+phrasing, but only 13/21 tasks under all three phrasings); Qwen3 1.7B passes 25%. Python, 42 tests.
 
 ## Kết quả chính
 
@@ -30,7 +30,7 @@ Chấm 21 nhiệm vụ × 3 cách nói của khách = 63 lượt mỗi model, mo
   71–76%, và chỉ 13/21 nhiệm vụ đạt cả 3 lần. Một con số "90%" duy nhất sẽ đánh giá agent cao hơn thực tế.
 - **1.7B không dùng được làm agent:** 46% số lượt không gọi công cụ nào (có lúc chỉ lặp lại lời khách), 27% tạo / huỷ
   đơn trước khi khách xác nhận. Với prompt ngắn nó có gọi công cụ, nhưng prompt đủ quy tắc thì không.
-- **Hệ thống không phụ thuộc vào việc agent ngoan**: các test với LLM giả cố tình làm sai đều đạt (40/40 test).
+- **Hệ thống không phụ thuộc vào việc agent ngoan**: các test với LLM giả cố tình làm sai đều đạt (42/42 test).
 
 ### Phân tích lỗi (Qwen3 4B)
 
@@ -76,6 +76,7 @@ flowchart LR
 | Chỉ huỷ đơn đang chờ xác nhận | `shop.cancel_order` | Kiểm tra trạng thái ngay trong câu `UPDATE` |
 | Không bán quá kho, kể cả 2 đơn cùng lúc | `BEGIN IMMEDIATE` + `UPDATE ... WHERE stock >= ?` | Có test đa luồng |
 | Gửi lại sau timeout không tạo đơn trùng | `ToolRunner.request_key` | Khoá do hệ thống tính, không do LLM |
+| Huỷ rồi đặt lại y hệt phải ra đơn mới | `shop.cancel_order` xoá khoá | Lỗi tìm ra 22/12: khoá còn sống nên khách nhận lại đơn đã huỷ |
 
 Thêm một quy tắc sau khi chấm điểm: **số điện thoại trong tham số phải do khách nhắn** (xem phân tích lỗi).
 
@@ -120,7 +121,7 @@ trong `sql/` → [`reports/bao_cao_chu_shop.md`](reports/bao_cao_chu_shop.md):
 
 ```powershell
 pip install -r requirements.txt
-pytest -q                                        # 40 test, không cần LLM
+pytest -q                                        # 42 test, không cần LLM
 python -m src.analytics                          # báo cáo SQL
 python -m src.chat --model qwen3-4b              # chat trong terminal, BẠN là người duyệt đơn
 streamlit run app/streamlit_app.py               # xem lại từng lượt chấm (không cần LLM) hoặc chat trực tiếp
@@ -148,7 +149,7 @@ src/
   chat.py        chat trong terminal
 app/streamlit_app.py   giao diện: xem lại lượt chấm, chat trực tiếp
 sql/             5 câu SQL phân tích
-tests/           40 test
+tests/           42 test
 study_vi/HUONG_DAN_HOC.md   hướng dẫn học project
 ```
 

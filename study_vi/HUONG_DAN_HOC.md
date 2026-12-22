@@ -173,7 +173,7 @@ python -m src.chat --model qwen3-4b                # tự chat, tự làm ngư�
 > Quy tắc nghiệp vụ nằm trong code: giao dịch chống bán quá kho, idempotency khi gửi lại, người duyệt cho thao tác ghi.
 > Chấm 21 nhiệm vụ × 3 cách nói theo trạng thái database và vết gọi công cụ, gồm prompt injection trực tiếp / gián tiếp.
 > Qwen3 4B trên CPU đạt 79% lượt (90% với cách nói gốc, nhưng chỉ 13/21 nhiệm vụ vững qua 3 cách nói); phát hiện
-> agent tự bịa số điện thoại để tra đơn và thêm chặn ở tầng hệ thống. Kèm 5 câu SQL phân tích; 40 test, CI.
+> agent tự bịa số điện thoại để tra đơn và thêm chặn ở tầng hệ thống. Kèm 5 câu SQL phân tích; 42 test, CI.
 
 ## 12. Học SQL qua project: đọc từng câu trong `sql/`
 

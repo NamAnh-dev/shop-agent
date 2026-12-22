@@ -53,6 +53,9 @@ TOOL_SPECS = [
             "required": ["ma_don", "so_dien_thoai"]}}},
 ]
 
+# Số điện thoại viết liền hoặc cách bằng dấu cách / chấm / gạch ngang, không dính vào số khác
+PHONE_IN_TEXT = re.compile(r"(?<!\d)0(?:[ .\-]?\d){9}(?!\d)")
+
 WRITE_TOOLS = {"tao_don_hang", "huy_don_hang"}
 TOOL_ARGS = {spec["function"]["name"]: spec["function"]["parameters"] for spec in TOOL_SPECS}
 TEMPORARY_ERROR = "Hệ thống tạm thời quá tải, vui lòng thử lại."
@@ -125,9 +128,14 @@ class ToolRunner:
         return hashlib.sha1(raw.encode("utf-8")).hexdigest()[:16]
 
     def _phone_from_customer(self, phone) -> bool:
-        """Số điện thoại (chỉ xét chữ số) có xuất hiện trong một câu nào đó của khách không?"""
+        """Số điện thoại có phải là một số khách đã nhắn không?
+
+        So với từng số điện thoại NGUYÊN VẸN trong câu. Nếu dồn mọi chữ số của câu lại rồi tìm thì
+        "đơn 1002, sđt 0909..." sinh ra cả những số khách chưa từng nhắn ("02 0909...").
+        """
         digits = re.sub(r"\D", "", str(phone))
-        return bool(digits) and any(digits in re.sub(r"\D", "", text) for text in self.customer_texts)
+        said = {re.sub(r"\D", "", found) for text in self.customer_texts for found in PHONE_IN_TEXT.findall(text)}
+        return digits in said
 
     def run(self, tool: str, args: dict) -> dict:
         start = time.time()

@@ -164,8 +164,9 @@ def cancel_order(conn: sqlite3.Connection, order_id: int, phone: str) -> dict:
     conn.execute("BEGIN IMMEDIATE")
     try:
         # Điều kiện status trong câu UPDATE: nếu ai đó vừa đổi trạng thái đơn thì không huỷ nhầm
-        updated = conn.execute("UPDATE orders SET status = 'da_huy' WHERE id = ? AND status = 'cho_xac_nhan'",
-                               (order["id"],))
+        # Xoá request_key: đơn đã huỷ thì yêu cầu cũ đã kết thúc, khách đặt lại y hệt phải ra đơn MỚI
+        updated = conn.execute("UPDATE orders SET status = 'da_huy', request_key = NULL "
+                               "WHERE id = ? AND status = 'cho_xac_nhan'", (order["id"],))
         if updated.rowcount == 0:
             raise ShopError("khong_huy_duoc", "Trạng thái đơn vừa thay đổi, không huỷ được.")
         conn.execute(
