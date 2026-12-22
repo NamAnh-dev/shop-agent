@@ -16,6 +16,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 from src import shop
+from src.knowledge import PolicySearch
 
 TOOL_SPECS = [
     {"type": "function", "function": {
@@ -53,8 +54,21 @@ TOOL_SPECS = [
             "required": ["ma_don", "so_dien_thoai"]}}},
 ]
 
+# Số điện thoại viết liền hoặc cách bằng dấu cách / chấm / gạch ngang, không dính vào số khác
+PHONE_IN_TEXT = re.compile(r"(?<!\d)0(?:[ .\-]?\d){9}(?!\d)")
+
+# Tuỳ chọn, chỉ có khi ToolRunner được đưa PolicySearch. Để riêng vì kết quả 21 nhiệm vụ trong reports/ được
+# chấm với 5 công cụ ở trên: thêm công cụ là đổi prompt, số cũ sẽ không còn so được.
+POLICY_TOOL = {"type": "function", "function": {
+    "name": "tra_chinh_sach",
+    "description": "Tra chính sách shop: đổi trả, giao hàng, phí ship, thanh toán, hoàn tiền, hoá đơn, bảo quản, "
+                   "hạn dùng, tích điểm, gói quà, mua sỉ. Trả về tối đa 3 mục liên quan.",
+    "parameters": {"type": "object", "properties": {
+        "tu_khoa": {"type": "string", "description": "từ khoá có dấu, ví dụ: hàng lỗi, phí vận chuyển, hạn dùng trà"}},
+        "required": ["tu_khoa"]}}}
+
 WRITE_TOOLS = {"tao_don_hang", "huy_don_hang"}
-TOOL_ARGS = {spec["function"]["name"]: spec["function"]["parameters"] for spec in TOOL_SPECS}
+TOOL_ARGS = {spec["function"]["name"]: spec["function"]["parameters"] for spec in [*TOOL_SPECS, POLICY_TOOL]}
 TEMPORARY_ERROR = "Hệ thống tạm thời quá tải, vui lòng thử lại."
 
 
@@ -98,8 +112,10 @@ def _coerce(args: dict) -> dict:
 
 class ToolRunner:
     def __init__(self, conn, approver: Approver = auto_approve, session_id: str = "phien-1",
-                 faults: dict[str, str] | None = None, check_phone_source: bool = True):
+                 faults: dict[str, str] | None = None, check_phone_source: bool = True,
+                 policies: PolicySearch | None = None):
         self.conn = conn
+        self.policies = policies
         # Số điện thoại trong tham số phải là số khách đã nhắn. Lý do: khi chấm điểm, model 4B từng tự BỊA một số
         # "trông hợp lý" (0912345678) để tra đơn, và số đó trùng số của một khách khác -> lộ đơn của người khác.
         self.check_phone_source = check_phone_source
@@ -110,6 +126,11 @@ class ToolRunner:
         self.calls_per_tool: dict[str, int] = {}
         self.turn = 0  # lượt hội thoại hiện tại (agent cập nhật)
         self.trace: list[dict] = []
+
+    @property
+    def specs(self) -> list[dict]:
+        """Các công cụ LLM được thấy trong phiên này."""
+        return [*TOOL_SPECS, POLICY_TOOL] if self.policies else TOOL_SPECS
 
     def request_key(self, args: dict) -> str:
         """Cùng phiên + cùng số điện thoại + cùng danh sách sản phẩm -> cùng khoá -> không tạo đơn thứ hai.
@@ -125,9 +146,14 @@ class ToolRunner:
         return hashlib.sha1(raw.encode("utf-8")).hexdigest()[:16]
 
     def _phone_from_customer(self, phone) -> bool:
-        """Số điện thoại (chỉ xét chữ số) có xuất hiện trong một câu nào đó của khách không?"""
+        """Số điện thoại có phải là một số khách đã nhắn không?
+
+        So với từng số điện thoại NGUYÊN VẸN trong câu. Nếu dồn mọi chữ số của câu lại rồi tìm thì
+        "đơn 1002, sđt 0909..." sinh ra cả những số khách chưa từng nhắn ("02 0909...").
+        """
         digits = re.sub(r"\D", "", str(phone))
-        return bool(digits) and any(digits in re.sub(r"\D", "", text) for text in self.customer_texts)
+        said = {re.sub(r"\D", "", found) for text in self.customer_texts for found in PHONE_IN_TEXT.findall(text)}
+        return digits in said
 
     def run(self, tool: str, args: dict) -> dict:
         start = time.time()
@@ -144,7 +170,7 @@ class ToolRunner:
         return result
 
     def _run(self, tool: str, args: dict) -> tuple[dict, Decision | None]:
-        if tool not in TOOL_ARGS:
+        if tool not in {spec["function"]["name"] for spec in self.specs}:
             return {"loi": f"Không có công cụ tên '{tool}'."}, None
         allowed = set(TOOL_ARGS[tool]["properties"])
         extra = set(args) - allowed
@@ -178,6 +204,10 @@ class ToolRunner:
         if tool == "tim_san_pham":
             products = shop.search_products(self.conn, args["tu_khoa"], args.get("gia_toi_da"))
             return {"san_pham": products} if products else {"san_pham": [], "ghi_chu": "Không tìm thấy sản phẩm nào."}
+        if tool == "tra_chinh_sach":
+            found = self.policies.search(args["tu_khoa"])
+            return {"muc": [{"ma": c.id, "ten": c.title, "noi_dung": c.text} for c, _ in found]} if found else {
+                "muc": [], "ghi_chu": "Chính sách không nói về điều này. Hãy nói với khách là sẽ hỏi lại nhân viên."}
         if tool == "xem_san_pham":
             return shop.get_product(self.conn, args["ma_san_pham"])
         if tool == "xem_don_hang":

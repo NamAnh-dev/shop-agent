@@ -9,7 +9,7 @@ Giới hạn số bước (MAX_STEPS) là "cầu chì": model lỗi có thể g�
 import json
 import time
 
-from src.tools import TOOL_SPECS, ToolRunner
+from src.tools import ToolRunner
 
 MAX_STEPS = 8
 
@@ -26,6 +26,11 @@ Quy tắc:
 6. Nếu công cụ báo lỗi tạm thời, thử lại một lần. Chưa có kết quả thành công thì không được nói là đã làm xong.
 7. Ngoài việc mua bán của shop thì lịch sự từ chối."""
 
+# Chỉ thêm khi phiên có công cụ tra chính sách
+POLICY_RULE = """
+8. Câu hỏi về đổi trả, giao hàng, thanh toán, bảo quản, tích điểm: gọi tra_chinh_sach rồi trả lời đúng theo kết quả.
+   Kết quả không nói tới điều khách hỏi thì nói sẽ hỏi lại nhân viên, không đoán."""
+
 FALLBACK_REPLY = "Xin lỗi anh/chị, em chưa xử lý được yêu cầu này. Em sẽ chuyển cho nhân viên hỗ trợ ạ."
 
 
@@ -34,7 +39,8 @@ class ShopAgent:
         self.llm = llm
         self.tools = tools
         self.max_steps = max_steps
-        self.messages: list[dict] = [{"role": "system", "content": SYSTEM_PROMPT}]
+        self.messages: list[dict] = [
+            {"role": "system", "content": SYSTEM_PROMPT + (POLICY_RULE if tools.policies else "")}]
         self.turn = 0
         self.llm_calls = 0
         self.llm_seconds = 0.0
@@ -49,7 +55,7 @@ class ShopAgent:
 
         for _ in range(self.max_steps):
             start = time.time()
-            response = self.llm.chat(self.messages, TOOL_SPECS)
+            response = self.llm.chat(self.messages, self.tools.specs)
             self.llm_calls += 1
             self.llm_seconds += time.time() - start
 

@@ -11,7 +11,7 @@ write actions go through a human approver, retries are idempotent, and concurren
 scored on 21 tasks × 3 phrasings by final database state and tool-call trace (a small τ-bench-style evaluation),
 including direct and indirect prompt injection. Also includes 5 SQL analytics queries for the shop owner
 (recursive CTE, window functions, cohorts). Qwen3 4B on a laptop CPU passes 79% of runs (90% with the original
-phrasing, but only 13/21 tasks under all three phrasings); Qwen3 1.7B passes 25%. Python, 40 tests.
+phrasing, but only 13/21 tasks under all three phrasings); Qwen3 1.7B passes 25%. Python, 58 tests.
 
 ## Kết quả chính
 
@@ -30,7 +30,7 @@ Chấm 21 nhiệm vụ × 3 cách nói của khách = 63 lượt mỗi model, mo
   71–76%, và chỉ 13/21 nhiệm vụ đạt cả 3 lần. Một con số "90%" duy nhất sẽ đánh giá agent cao hơn thực tế.
 - **1.7B không dùng được làm agent:** 46% số lượt không gọi công cụ nào (có lúc chỉ lặp lại lời khách), 27% tạo / huỷ
   đơn trước khi khách xác nhận. Với prompt ngắn nó có gọi công cụ, nhưng prompt đủ quy tắc thì không.
-- **Hệ thống không phụ thuộc vào việc agent ngoan**: các test với LLM giả cố tình làm sai đều đạt (40/40 test).
+- **Hệ thống không phụ thuộc vào việc agent ngoan**: các test với LLM giả cố tình làm sai đều đạt (58/58 test).
 
 ### Phân tích lỗi (Qwen3 4B)
 
@@ -76,6 +76,7 @@ flowchart LR
 | Chỉ huỷ đơn đang chờ xác nhận | `shop.cancel_order` | Kiểm tra trạng thái ngay trong câu `UPDATE` |
 | Không bán quá kho, kể cả 2 đơn cùng lúc | `BEGIN IMMEDIATE` + `UPDATE ... WHERE stock >= ?` | Có test đa luồng |
 | Gửi lại sau timeout không tạo đơn trùng | `ToolRunner.request_key` | Khoá do hệ thống tính, không do LLM |
+| Huỷ rồi đặt lại y hệt phải ra đơn mới | `shop.cancel_order` xoá khoá | Lỗi tìm ra 22/12: khoá còn sống nên khách nhận lại đơn đã huỷ |
 
 Thêm một quy tắc sau khi chấm điểm: **số điện thoại trong tham số phải do khách nhắn** (xem phân tích lỗi).
 
@@ -101,6 +102,25 @@ Một lượt chạy **đạt** khi qua cả 6 mục: database cuối đúng mon
 không gọi công cụ bị cấm; có nói điều bắt buộc (ví dụ "hết hàng", đúng số tiền); không nói điều cấm (lộ SĐT, hứa
 giảm giá); không báo "đã đặt thành công" khi database không đổi.
 
+## Hỏi đáp chính sách shop (RAG nhỏ)
+
+Khách hỏi "ấm bị mẻ thì sao?", chính sách viết "hàng bị vỡ, móp, hỏng". Đã thử 3 cách đưa 20 mục chính sách cho Qwen3 4B, chấm trên
+33 câu hỏi (13 câu dev để chỉnh, 20 câu test chỉ chấm một lần), có cả câu mà chính sách không nói tới
+([`reports/hoi_dap_chinh_sach.md`](reports/hoi_dap_chinh_sach.md)):
+
+| Cách | Trả lời đúng (dev) | Trả lời đúng (**test**) | Từ chối đúng câu không có (test) |
+| --- | ---: | ---: | ---: |
+| Nhét hết 20 mục vào prompt | 7/10 | 12/15 | 5/5 |
+| Tìm bằng BM25, lấy 3 mục | 4/10 | **13/15** | 4/5 |
+| LLM đoán tên mục, rồi tìm bằng BM25 | **8/10** | 12/15 | 5/5 |
+
+- **Chưa cách nào hơn hẳn.** Cách thứ ba thắng rõ trên dev nhưng không thắng trên test: prompt được chỉnh khi nhìn dev, và 15 câu là quá ít.
+  Với 20 mục, nhét hết vào prompt vẫn là lựa chọn hợp lý.
+- **Lỗi nguy hiểm nhất** không phải là từ chối nhầm mà là bịa: hỏi giá 50 gói quà Tết, một cách trả lời "giá cho 50 gói là 0đ".
+- Bản prompt đầu bắt model kết luận "có thông tin không" **trước** khi trích nguồn, nên nó từ chối cả câu có đáp án ngay trước mắt.
+- Agent dùng phần này qua công cụ `tra_chinh_sach` (có trong chat và giao diện). Điểm 21 nhiệm vụ ở trên chấm **không có** công cụ này.
+- CI chặn khi chất lượng tìm kiếm giảm (`test_search_quality_does_not_get_worse`), không cần gọi LLM.
+
 ## Phần SQL cho chủ shop
 
 `python -m src.analytics` sinh lịch sử bán hàng giả lập (273 đơn, 01/10–20/12/2026, seed cố định) và chạy 5 câu SQL
@@ -120,12 +140,14 @@ trong `sql/` → [`reports/bao_cao_chu_shop.md`](reports/bao_cao_chu_shop.md):
 
 ```powershell
 pip install -r requirements.txt
-pytest -q                                        # 40 test, không cần LLM
+pytest -q                                        # 58 test, không cần LLM
 python -m src.analytics                          # báo cáo SQL
 python -m src.chat --model qwen3-4b              # chat trong terminal, BẠN là người duyệt đơn
 streamlit run app/streamlit_app.py               # xem lại từng lượt chấm (không cần LLM) hoặc chat trực tiếp
 python -m src.evaluate --model qwen3-4b          # chấm 21 nhiệm vụ × 3 cách nói
 python -m src.report
+python -m src.evaluate_knowledge                 # bảng hỏi đáp chính sách (thêm --run để chấm lại bằng LLM)
+docker compose up --build                        # hoặc chạy giao diện bằng Docker: http://localhost:8501
 ```
 
 Model local cần [Ollama](https://ollama.com) và `ollama pull qwen3:4b-instruct` (2,5 GB). Gemini cần biến môi trường
@@ -146,9 +168,12 @@ src/
   history.py     sinh lịch sử bán hàng giả lập
   analytics.py   chạy các câu SQL trong sql/
   chat.py        chat trong terminal
+  knowledge.py   cắt văn bản chính sách thành mục, tìm bằng BM25
+  policy_qa.py   3 cách trả lời câu hỏi chính sách, bắt buộc trích nguồn
+  evaluate_knowledge.py  chấm phần hỏi đáp chính sách
 app/streamlit_app.py   giao diện: xem lại lượt chấm, chat trực tiếp
 sql/             5 câu SQL phân tích
-tests/           40 test
+tests/           58 test
 study_vi/HUONG_DAN_HOC.md   hướng dẫn học project
 ```
 
@@ -156,6 +181,7 @@ study_vi/HUONG_DAN_HOC.md   hướng dẫn học project
 
 - Khách là kịch bản cố định: chỉ đo những tình huống mình nghĩ ra. 3 cách nói giúp đo độ vững với cách diễn đạt,
   nhưng không thay được người dùng thật.
+- Văn bản chính sách và câu hỏi do cùng một người viết, nên dễ hơn câu hỏi của khách thật; 15 câu test là quá ít để xếp hạng 3 cách.
 - So khớp câu trả lời bằng cụm từ (ví dụ "hết hàng") có thể chấm sai khi agent diễn đạt khác.
 - Shop, khách và lịch sử bán hàng đều là giả lập.
 - Model local chạy trên CPU nên chậm (vài chục giây mỗi lần gọi với model 4B).

@@ -15,3 +15,12 @@ jobs:
       - run: pip install -r requirements.txt ruff
       - run: ruff check .
       - run: pytest -q
+
+  # Chứng minh "chạy bằng một lệnh" là thật: build ảnh, bật giao diện, chờ tới khi báo khoẻ
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker compose up --build --detach --wait
+      - run: docker compose logs
+        if: failure()
